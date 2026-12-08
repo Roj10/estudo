@@ -109,6 +109,21 @@ Erro em qualquer camada -> sobe até o GlobalExceptionHandler -> JSON de erro pa
 | Entity | `entity/` | Espelho da tabela | Sair da API (vai sempre DTO) |
 | DTO | `dto/` | Formato do que entra (com validação) e do que sai | Ser salvo no banco |
 
+### Onde fica o CRUD
+
+O CRUD não fica num arquivo só: cada operação passa pelas três camadas.
+
+| Operação | Rota | Controller | Service | Repository (já vem pronto) |
+|---|---|---|---|---|
+| **C**reate | `POST /filhos` | `salvar` | `salvar` | `save` → INSERT |
+| **R**ead (todos) | `GET /filhos` | `listar` | `listar` | `findAll` → SELECT |
+| **R**ead (um) | `GET /filhos/{id}` | `buscarPorId` | `buscarPorId` | `findById` → SELECT … WHERE id |
+| **U**pdate (tudo) | `PUT /filhos/{id}` | `atualizar` | `atualizar` | `save` → UPDATE |
+| **U**pdate (parte) | `PATCH /filhos/{id}` | `atualizarParcial` | `atualizarParcial` | `save` → UPDATE |
+| **D**elete | `DELETE /filhos/{id}` | `excluir` | `excluir` | `delete` → DELETE |
+
+O Pai segue o mesmo padrão, em `/pais`, e ainda tem a rota `GET /pais/{id}/filhos`.
+
 ---
 
 ## 3. Fase 0: planejar no papel
