@@ -1,0 +1,11 @@
+# MODELO - NÃO coloque senhas reais neste arquivo (ele vai para o GitHub).
+# Copie para: src/main/resources/application-local.properties  (nome EXATO)
+# e preencha lá. Esse arquivo está no .gitignore e NÃO vai para o GitHub.
+
+spring.datasource.url=jdbc:postgresql://localhost:5432/renan
+spring.datasource.username=postgres
+spring.datasource.password=SUA_SENHA_DO_POSTGRES
+
+# Admin criado automaticamente na primeira execução
+app.admin.email=admin@escola.com
+app.admin.senha=TROQUE_ESTA_SENHA

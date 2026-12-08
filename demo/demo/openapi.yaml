@@ -1,0 +1,553 @@
+openapi: 3.0.3
+info:
+  title: API de Alunos
+  version: 1.0.0
+  description: |
+    API REST de turmas e alunos (Java 17, Spring Boot, PostgreSQL, Flyway, Spring Security).
+    Relacionamento: uma turma tem vários alunos; cada aluno pertence a uma turma.
+
+    **Autenticação:** HTTP Basic (e-mail e senha do usuário).
+
+    **Perfis de acesso:**
+    - Público: `POST /usuarios/registro`, todos os `GET` de `/alunos` e `/turmas`
+    - USER ou ADMIN: `POST/PUT/PATCH /alunos`, `GET /usuarios/me`
+    - Somente ADMIN: `DELETE /alunos/{id}`, `POST/PUT/DELETE /turmas`, `GET /usuarios`, `PATCH /usuarios/{id}/perfil`
+
+    Todas as respostas de erro seguem o schema `Erro`.
+servers:
+  - url: http://localhost:8080
+    description: Ambiente local
+
+tags:
+  - name: Turmas
+  - name: Alunos
+  - name: Usuários
+
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      description: Identificador do registro
+      schema:
+        type: integer
+        format: int64
+        example: 1
+
+  schemas:
+    TurmaRequest:
+      type: object
+      required: [nome, anoLetivo]
+      properties:
+        nome:
+          type: string
+          maxLength: 100
+          description: Único (sem diferenciar maiúsculas/minúsculas)
+          example: 3A
+        anoLetivo:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+          example: 2026
+
+    TurmaResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        nome:
+          type: string
+          example: 3A
+        anoLetivo:
+          type: integer
+          example: 2026
+
+    AlunoRequest:
+      type: object
+      required: [nome, idade, turmaId]
+      properties:
+        nome:
+          type: string
+          maxLength: 100
+          example: Ana Souza
+        idade:
+          type: integer
+          minimum: 1
+          maximum: 120
+          example: 17
+        turmaId:
+          type: integer
+          format: int64
+          description: Id de uma turma existente
+          example: 1
+
+    AlunoPatch:
+      type: object
+      description: Envie apenas os campos que deseja alterar (ex. só `turmaId` para trocar de turma).
+      properties:
+        nome:
+          type: string
+          maxLength: 100
+          example: Ana Souza
+        idade:
+          type: integer
+          minimum: 1
+          maximum: 120
+          example: 18
+        turmaId:
+          type: integer
+          format: int64
+          example: 2
+
+    AlunoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        nome:
+          type: string
+          example: Ana Souza
+        idade:
+          type: integer
+          example: 17
+        turmaId:
+          type: integer
+          format: int64
+          example: 1
+        turmaNome:
+          type: string
+          example: 3A
+
+    UsuarioRequest:
+      type: object
+      required: [nome, email, senha]
+      properties:
+        nome:
+          type: string
+          maxLength: 100
+          example: Maria Lima
+        email:
+          type: string
+          format: email
+          maxLength: 150
+          example: maria@escola.com
+        senha:
+          type: string
+          format: password
+          minLength: 6
+          maxLength: 72
+          example: senha123
+
+    UsuarioResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 2
+        nome:
+          type: string
+          example: Maria Lima
+        email:
+          type: string
+          example: maria@escola.com
+        perfil:
+          $ref: '#/components/schemas/Perfil'
+
+    Perfil:
+      type: string
+      enum: [ADMIN, USER]
+
+    PerfilRequest:
+      type: object
+      required: [perfil]
+      properties:
+        perfil:
+          $ref: '#/components/schemas/Perfil'
+
+    Erro:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-12-08T13:00:00Z'
+        status:
+          type: integer
+          example: 400
+        erro:
+          type: string
+          example: Bad Request
+        mensagem:
+          type: string
+          example: Um ou mais campos estão inválidos
+        caminho:
+          type: string
+          example: /alunos
+        campos:
+          type: object
+          nullable: true
+          description: Erros por campo (somente em falhas de validação)
+          additionalProperties:
+            type: string
+          example:
+            nome: O nome é obrigatório
+            idade: A idade deve ser no mínimo 1
+
+  responses:
+    BadRequest:
+      description: Dados inválidos ou JSON mal formatado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    Unauthorized:
+      description: Credenciais ausentes ou inválidas
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example:
+            timestamp: '2026-12-08T13:00:00Z'
+            status: 401
+            erro: Unauthorized
+            mensagem: 'Autenticação necessária: credenciais ausentes ou inválidas'
+            caminho: /alunos
+            campos: null
+    Forbidden:
+      description: Perfil sem permissão para a operação
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example:
+            timestamp: '2026-12-08T13:00:00Z'
+            status: 403
+            erro: Forbidden
+            mensagem: Seu perfil não tem permissão para esta operação
+            caminho: /alunos/1
+            campos: null
+    NotFound:
+      description: Registro não encontrado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example:
+            timestamp: '2026-12-08T13:00:00Z'
+            status: 404
+            erro: Not Found
+            mensagem: Aluno com id 99 não encontrado
+            caminho: /alunos/99
+            campos: null
+    Conflict:
+      description: 'Conflito com regra de negócio (ex.: e-mail já cadastrado, turma com alunos)'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+
+paths:
+  /turmas:
+    get:
+      tags: [Turmas]
+      summary: Lista todas as turmas
+      description: Público.
+      security: []
+      responses:
+        '200':
+          description: Lista de turmas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TurmaResponse' }
+    post:
+      tags: [Turmas]
+      summary: Cadastra uma turma
+      description: Requer perfil ADMIN. O nome não pode repetir.
+      security:
+        - basicAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TurmaRequest' }
+      responses:
+        '201':
+          description: Turma criada
+          headers:
+            Location:
+              description: URL da nova turma
+              schema: { type: string, example: 'http://localhost:8080/turmas/1' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TurmaResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /turmas/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [Turmas]
+      summary: Busca uma turma pelo id
+      description: Público.
+      security: []
+      responses:
+        '200':
+          description: Turma encontrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TurmaResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Turmas]
+      summary: Atualiza uma turma
+      description: Requer perfil ADMIN.
+      security:
+        - basicAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TurmaRequest' }
+      responses:
+        '200':
+          description: Turma atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TurmaResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Turmas]
+      summary: Exclui uma turma
+      description: Requer perfil ADMIN. Só exclui turma sem alunos (senão 409).
+      security:
+        - basicAuth: []
+      responses:
+        '204':
+          description: Turma excluída
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /turmas/{id}/alunos:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [Turmas]
+      summary: Lista os alunos de uma turma
+      description: Público.
+      security: []
+      responses:
+        '200':
+          description: Alunos da turma
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AlunoResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /alunos:
+    get:
+      tags: [Alunos]
+      summary: Lista todos os alunos
+      description: Público.
+      security: []
+      responses:
+        '200':
+          description: Lista de alunos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AlunoResponse' }
+    post:
+      tags: [Alunos]
+      summary: Cadastra um aluno
+      description: Requer perfil USER ou ADMIN.
+      security:
+        - basicAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlunoRequest' }
+      responses:
+        '201':
+          description: Aluno criado
+          headers:
+            Location:
+              description: URL do novo aluno
+              schema: { type: string, example: 'http://localhost:8080/alunos/1' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlunoResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Turma informada em turmaId não existe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /alunos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    get:
+      tags: [Alunos]
+      summary: Busca um aluno pelo id
+      description: Público.
+      security: []
+      responses:
+        '200':
+          description: Aluno encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlunoResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Alunos]
+      summary: Atualiza todos os dados de um aluno
+      description: Requer perfil USER ou ADMIN.
+      security:
+        - basicAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlunoRequest' }
+      responses:
+        '200':
+          description: Aluno atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlunoResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Alunos]
+      summary: Atualiza parcialmente um aluno
+      description: Requer perfil USER ou ADMIN. Somente os campos enviados são alterados.
+      security:
+        - basicAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlunoPatch' }
+      responses:
+        '200':
+          description: Aluno atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlunoResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Alunos]
+      summary: Exclui um aluno
+      description: Requer perfil ADMIN.
+      security:
+        - basicAuth: []
+      responses:
+        '204':
+          description: Aluno excluído
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /usuarios/registro:
+    post:
+      tags: [Usuários]
+      summary: Cria uma conta (perfil USER)
+      description: Público. A senha é armazenada como hash BCrypt.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UsuarioRequest' }
+      responses:
+        '201':
+          description: Usuário criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsuarioResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /usuarios/me:
+    get:
+      tags: [Usuários]
+      summary: Dados do usuário autenticado
+      security:
+        - basicAuth: []
+      responses:
+        '200':
+          description: Usuário logado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsuarioResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /usuarios:
+    get:
+      tags: [Usuários]
+      summary: Lista todos os usuários
+      description: Requer perfil ADMIN.
+      security:
+        - basicAuth: []
+      responses:
+        '200':
+          description: Lista de usuários
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UsuarioResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /usuarios/{id}/perfil:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    patch:
+      tags: [Usuários]
+      summary: Altera o perfil de um usuário
+      description: Requer perfil ADMIN.
+      security:
+        - basicAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PerfilRequest' }
+      responses:
+        '200':
+          description: Perfil alterado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsuarioResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }

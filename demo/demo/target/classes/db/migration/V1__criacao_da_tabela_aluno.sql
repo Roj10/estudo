@@ -1,0 +1,6 @@
+CREATE TABLE Aluno (
+    id BIGINT PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    idade INT UNIQUE NOT NULL,
+    classe VARCHAR(100) NOT NULL
+);
